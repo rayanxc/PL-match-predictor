@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Football Match Predictor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1F2937;
+            background-image: linear-gradient(180deg, #1F2937 0%, #111827 100%);
+            color: #F9FAFB;
+        }
+        .card {
+            background-color: #374151;
+            border: 1px solid #4B5563;
+            border-radius: 16px;
+        }
+        .btn-predict {
+            background-color: #84CC16; color: #1E293B; font-weight: 700;
+            border-radius: 10px; transition: background-color 0.3s, transform 0.1s;
+            border-bottom: 3px solid #65A30D;
+        }
+        .btn-predict:hover { background-color: #A3E635; }
+        .btn-predict:active { transform: scale(0.98); border-bottom-width: 2px; }
+        .form-select {
+            background-color: #1F2937; border: 1px solid #4B5563;
+            color: #F9FAFB; border-radius: 10px;
+        }
+        .table-container {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .table-header th {
+            position: sticky;
+            top: 0;
+            background-color: #4B5563;
+        }
+        .table-row:nth-child(even) { background-color: #4B5563; }
+        .team-logo { width: 24px; height: 24px; margin-right: 12px; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
+        <!-- Predictor Card -->
+        <div class="card p-8 shadow-2xl lg:col-span-1">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold bg-gradient-to-r from-lime-400 to-sky-400 text-transparent bg-clip-text">PL Match Predictor</h1>
+                <p class="text-gray-400 mt-2">Select two teams to predict the outcome.</p>
+            </div>
+            <div class="flex flex-col space-y-4">
+                <div>
+                    <label for="home-team" class="mb-2 font-semibold block">Home Team</label>
+                    <select id="home-team" class="form-select p-3 w-full" autocomplete="off">
+                        {% for team in teams %}<option>{{ team }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="text-center text-xl font-bold text-gray-500">VS</div>
+                <div>
+                    <label for="away-team" class="mb-2 font-semibold block">Away Team</label>
+                    <select id="away-team" class="form-select p-3 w-full" autocomplete="off">
+                        {% for team in teams %}<option {% if loop.index == 2 %}selected{% endif %}>{{ team }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="mt-8 text-center">
+                <button id="predict-btn" class="btn-predict px-8 py-3 text-lg w-full" onclick="predictOutcome()">Predict Outcome</button>
+            </div>
+            <div id="result" class="mt-6 text-center hidden"></div>
+        </div>
+
+        <!-- League Table Card -->
+        <div class="card p-8 shadow-2xl lg:col-span-2">
+            <h2 class="text-3xl font-bold text-white mb-4">Live Premier League Table</h2>
+            <div id="table-loader" class="text-center text-gray-400">Loading table...</div>
+            <div id="table-container" class="table-container hidden">
+                <table class="w-full text-left">
+                    <thead class="table-header">
+                        <tr>
+                            <th class="p-3">Pos</th>
+                            <th class="p-3">Club</th>
+                            <th class="p-3 text-center">Pl</th>
+                            <th class="p-3 text-center">W</th>
+                            <th class="p-3 text-center">D</th>
+                            <th class="p-3 text-center">L</th>
+                            <th class="p-3 text-center">GD</th>
+                            <th class="p-3 text-center">Pts</th>
+                        </tr>
+                    </thead>
+                    <tbody id="league-table-body">
+                        <!-- Rows will be inserted here by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- PREDICTOR LOGIC ---
+        async function predictOutcome() {
+            const homeTeam = document.getElementById('home-team').value;
+            const awayTeam = document.getElementById('away-team').value;
+            const resultDiv = document.getElementById('result');
+
+            if (homeTeam === awayTeam) {
+                alert("Please select two different teams.");
+                return;
+            }
+            
+            resultDiv.innerHTML = `<p class="text-gray-400">Analyzing...</p>`;
+            resultDiv.classList.remove('hidden');
+
+            const response = await fetch('/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ home_team: homeTeam, away_team: awayTeam })
+            });
+            const data = await response.json();
+
+            let resultColor = 'text-amber-400';
+            if (data.prediction.includes(homeTeam)) resultColor = 'text-lime-400';
+            if (data.prediction.includes(awayTeam)) resultColor = 'text-sky-400';
+
+            resultDiv.innerHTML = `
+                <div class="grid grid-cols-3 items-center gap-4 mt-4">
+                    <div class="flex flex-col items-center"><img src="${data.home_logo}" class="h-20 w-20 object-contain"><p class="mt-2 font-semibold">${homeTeam}</p></div>
+                    <p class="text-2xl font-bold ${resultColor}">${data.prediction}</p>
+                    <div class="flex flex-col items-center"><img src="${data.away_logo}" class="h-20 w-20 object-contain"><p class="mt-2 font-semibold">${awayTeam}</p></div>
+                </div>
+            `;
+        }
+
+        // --- LEAGUE TABLE LOGIC for football-data.org ---
+        async function fetchLeagueTable() {
+            const tableBody = document.getElementById('league-table-body');
+            const loader = document.getElementById('table-loader');
+            const container = document.getElementById('table-container');
+            try {
+                const response = await fetch('/league-table');
+                if (!response.ok) throw new Error('Failed to fetch table');
+                const standings = await response.json();
+
+                tableBody.innerHTML = ''; // Clear previous data
+                standings.forEach(team => {
+                    const row = document.createElement('tr');
+                    row.className = 'table-row border-b border-gray-700';
+                    // The data properties are different for this API, so we update them here
+                    row.innerHTML = `
+                        <td class="p-3 font-bold">${team.position}</td>
+                        <td class="p-3 flex items-center font-semibold">
+                            <img src="${team.team.crest}" alt="${team.team.name} logo" class="team-logo">
+                            ${team.team.name}
+                        </td>
+                        <td class="p-3 text-center">${team.playedGames}</td>
+                        <td class="p-3 text-center">${team.won}</td>
+                        <td class="p-3 text-center">${team.draw}</td>
+                        <td class="p-3 text-center">${team.lost}</td>
+                        <td class="p-3 text-center">${team.goalDifference}</td>
+                        <td class="p-3 text-center font-bold">${team.points}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+                
+                loader.classList.add('hidden');
+                container.classList.remove('hidden');
+                
+            } catch (error) {
+                console.error("Error fetching league table:", error);
+                loader.textContent = 'Could not load league table.';
+            }
+        }
+
+        // Fetch the table when the page loads
+        document.addEventListener('DOMContentLoaded', fetchLeagueTable);
+    </script>
+</body>
+</html>
+
